@@ -1,0 +1,15 @@
+.git
+.next
+node_modules
+.qodo
+.vscode
+.kiro
+infra
+azure
+screenshots
+snapshots
+images
+*.md
+*.crt
+*.pem
+terraform.tfstate

@@ -1,0 +1,306 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Branch {
+  id         String     @id @default(cuid())
+  name       String
+  shopName   String     @default("")
+  address    String
+  phone      String
+  email      String     @default("")
+  logo       String?
+  isMain     Boolean    @default(false)
+  isActive   Boolean    @default(true)
+  stock      Stock[]
+  stockLogs  StockLog[]
+  sales      Sale[]
+  expenses      Expense[]
+  deliveries    Delivery[]
+  admins        Admin[]
+  suppliers     Supplier[]
+  customers     Customer[]
+  dailyLedgers  DailyLedger[]
+  branchProducts BranchProduct[]
+  createdAt     DateTime   @default(now())
+}
+
+model Product {
+  id         String     @id @default(cuid())
+  name       String
+  unit       String
+  price      Float
+  costPrice  Float      @default(0)
+  category   String     @default("general")
+  image      String?
+  isActive   Boolean    @default(true)
+  stock         Stock[]
+  stockLogs     StockLog[]
+  saleItems     SaleItem[]
+  dailyLedgers  DailyLedger[]
+  branchProducts BranchProduct[]
+  vendorEntries  VendorEntry[]
+  createdAt     DateTime   @default(now())
+}
+
+model Stock {
+  id        String   @id @default(cuid())
+  quantity  Float    @default(0)
+  minAlert  Float    @default(5)
+  branch    Branch   @relation(fields: [branchId], references: [id])
+  branchId  String
+  product   Product  @relation(fields: [productId], references: [id])
+  productId String
+  updatedAt DateTime @updatedAt
+
+  @@unique([branchId, productId])
+}
+
+model StockLog {
+  id        String   @id @default(cuid())
+  type      String
+  quantity  Float
+  note      String?
+  branch    Branch   @relation(fields: [branchId], references: [id])
+  branchId  String
+  product   Product  @relation(fields: [productId], references: [id])
+  productId String
+  createdAt DateTime @default(now())
+
+  @@index([branchId, createdAt])
+}
+
+model Customer {
+  id            String        @id @default(cuid())
+  name          String
+  phone         String?
+  address       String?
+  balance       Float         @default(0)
+  dailyItem     String        @default("")
+  dailyQty      Float         @default(1)
+  dailyPrice    Float         @default(0)
+  advance       Float         @default(0)
+  isActive      Boolean       @default(true)
+  branch        Branch?       @relation(fields: [branchId], references: [id])
+  branchId      String?
+  sales         Sale[]
+  ledgerEntries LedgerEntry[]
+  deliveries    Delivery[]
+  deliveryDays  CustomerDelivery[]
+  customerItems CustomerItem[]
+  customerPayments CustomerPayment[]
+  createdAt     DateTime      @default(now())
+}
+
+model CustomerItem {
+  id         String   @id @default(cuid())
+  customer   Customer @relation(fields: [customerId], references: [id])
+  customerId String
+  item       String
+  qty        Float    @default(1)
+  price      Float    @default(0)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  @@index([customerId])
+}
+
+model CustomerDelivery {
+  id         String   @id @default(cuid())
+  date       DateTime @db.Date
+  customer   Customer @relation(fields: [customerId], references: [id])
+  customerId String
+  delivered  Boolean  @default(true)
+  item       String?
+  qty        Float    @default(1)
+  price      Float    @default(0)
+  note       String?
+  createdAt  DateTime @default(now())
+
+  @@unique([date, customerId, item])
+  @@index([customerId])
+}
+
+model Supplier {
+  id            String        @id @default(cuid())
+  name          String
+  phone         String?
+  address       String?
+  balance       Float         @default(0)
+  branch        Branch?       @relation(fields: [branchId], references: [id])
+  branchId      String?
+  isActive      Boolean       @default(true)
+  ledgerEntries LedgerEntry[]
+  vendorEntries VendorEntry[]
+  vendorPayments VendorPayment[]
+  createdAt     DateTime      @default(now())
+}
+
+model VendorEntry {
+  id         String   @id @default(cuid())
+  date       DateTime @db.Date
+  supplier   Supplier @relation(fields: [supplierId], references: [id])
+  supplierId String
+  item       String?
+  product    Product? @relation(fields: [productId], references: [id])
+  productId  String?
+  quantity   Float
+  price      Float
+  total      Float
+  note       String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([supplierId, date])
+}
+
+model VendorPayment {
+  id         String   @id @default(cuid())
+  date       DateTime @db.Date
+  supplier   Supplier @relation(fields: [supplierId], references: [id])
+  supplierId String
+  amount     Float
+  note       String?
+  createdAt  DateTime @default(now())
+}
+
+model Sale {
+  id          String     @id @default(cuid())
+  invoiceNo   String     @unique @default(cuid())
+  invoiceSeq  Int        @default(0)
+  branch      Branch     @relation(fields: [branchId], references: [id])
+  branchId    String
+  customer    Customer?  @relation(fields: [customerId], references: [id])
+  customerId  String?
+  items       SaleItem[]
+  totalAmount Float
+  paidAmount  Float      @default(0)
+  paymentMode String     @default("cash")
+  isCredit    Boolean    @default(false)
+  note        String?
+  createdBy   Admin?     @relation(fields: [createdById], references: [id])
+  createdById String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([branchId, createdAt])
+}
+
+model SaleItem {
+  id        String  @id @default(cuid())
+  sale      Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  saleId    String
+  product   Product @relation(fields: [productId], references: [id])
+  productId String
+  quantity  Float
+  price     Float
+  total     Float
+}
+
+model LedgerEntry {
+  id         String    @id @default(cuid())
+  type       String
+  amount     Float
+  note       String?
+  customer   Customer? @relation(fields: [customerId], references: [id])
+  customerId String?
+  supplier   Supplier? @relation(fields: [supplierId], references: [id])
+  supplierId String?
+  createdAt  DateTime  @default(now())
+}
+
+model Expense {
+  id        String   @id @default(cuid())
+  category  String
+  title     String
+  amount    Float
+  note      String?
+  branch    Branch?  @relation(fields: [branchId], references: [id])
+  branchId  String?
+  isPaid    Boolean  @default(true)
+  dueDate   DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([branchId, createdAt])
+}
+
+model Delivery {
+  id           String   @id @default(cuid())
+  customer     Customer @relation(fields: [customerId], references: [id])
+  customerId   String
+  branch       Branch   @relation(fields: [branchId], references: [id])
+  branchId     String
+  items        String
+  totalAmount  Float
+  status       String   @default("pending")
+  deliveryDate DateTime @default(now())
+  note         String?
+  createdAt    DateTime @default(now())
+}
+
+model DailyLedger {
+  id                String   @id @default(cuid())
+  date              DateTime @db.Date
+  branch            Branch   @relation(fields: [branchId], references: [id])
+  branchId          String
+  product           Product  @relation(fields: [productId], references: [id])
+  productId         String
+  openingStock      Float    @default(0)
+  purchasedStock    Float    @default(0)
+  soldStock         Float    @default(0)
+  homeDlvStock      Float    @default(0)
+  usedForProduction Float    @default(0)
+  personalUse       Float    @default(0)
+  damagedStock      Float    @default(0)
+  closingStock      Float    @default(0)
+  saleAmount        Float    @default(0)
+  revenue           Float    @default(0)
+  costOfGoodsSold   Float    @default(0)
+  note              String?
+  cashGiven         Float    @default(0)
+  onlineGiven       Float    @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([date, branchId, productId])
+}
+
+model Admin {
+  id       String  @id @default(cuid())
+  username String  @unique
+  password String
+  role     String  @default("user")
+  name     String  @default("")
+  branch   Branch? @relation(fields: [branchId], references: [id])
+  branchId String?
+  sales    Sale[]
+}
+
+model BranchProduct {
+  id        String  @id @default(cuid())
+  branch    Branch  @relation(fields: [branchId], references: [id])
+  branchId  String
+  product   Product @relation(fields: [productId], references: [id])
+  productId String
+  isEnabled Boolean @default(true)
+  sellPrice Float
+  costPrice Float
+
+  @@unique([branchId, productId])
+}
+
+model CustomerPayment {
+  id         String   @id @default(cuid())
+  date       DateTime @db.Date
+  customer   Customer @relation(fields: [customerId], references: [id])
+  customerId String
+  amount     Float
+  mode       String   @default("cash")
+  note       String?
+  createdAt  DateTime @default(now())
+}
